@@ -1,0 +1,23 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background-color: #0b0914; /* solo-bg */
+  color: #e2def2; /* solo-textLight */
+}
+
+/* Scrollbar customizada no estilo do tema */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #0b0914;
+}
+::-webkit-scrollbar-thumb {
+  background: #151226;
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #913bfa;
+}
