@@ -1,284 +1,393 @@
+/* eslint-disable @typescript-eslint/no-unused-vars */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+"use client";
+
+import { useState, useEffect } from "react";
+import Link from "next/link";
 import {
-  Target,
-  Swords,
-  Eye,
   TrendingUp,
-  Flame,
-  Search,
-  Bell,
+  Skull,
+  Trophy,
+  Swords,
+  RefreshCw,
+  Crown,
+  Zap,
+  Sparkles,
+  HelpCircle,
 } from "lucide-react";
+import toast from "react-hot-toast";
+
+import { api } from "@/src/lib/api";
+import { useAuthStore } from "@/src/store/useAuthStore";
+import { XpInfoModal } from "@/src/components/ui/XpInfoModal";
 
 export default function DashboardPage() {
+  const { user } = useAuthStore();
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [matches, setMatches] = useState<any[]>([]);
+  const [stats, setStats] = useState({
+    winRate: 0,
+    avgKda: "0",
+    avgFarm: "0",
+    totalMatches: 0,
+  });
+  const [isLoading, setIsLoading] = useState(true);
+
+  const [isXpModalOpen, setIsXpModalOpen] = useState(false);
+
+  // 1. Busca Histórico Misto (Partidas Analisadas e Pendentes)
+  const fetchHistory = async () => {
+    try {
+      // A nova rota que mescla o JSON bruto com o que já foi analisado
+      const response = await api.get("/analyzer/history");
+      setMatches(response.data);
+
+      // Recalcula KPIs (Focando apenas nos jogos que a IA já processou ou dados crus)
+      if (response.data.length > 0) {
+        const wins = response.data.filter((m: any) => m.win).length;
+        const totalKills = response.data.reduce(
+          (acc: number, m: any) => acc + m.kills,
+          0,
+        );
+        const totalDeaths =
+          response.data.reduce((acc: number, m: any) => acc + m.deaths, 0) || 1;
+        const totalAssists = response.data.reduce(
+          (acc: number, m: any) => acc + m.assists,
+          0,
+        );
+
+        setStats({
+          winRate: Math.round((wins / response.data.length) * 100),
+          avgKda: ((totalKills + totalAssists) / totalDeaths).toFixed(2),
+          avgFarm: "N/A", // Requerer o cálculo csPerMin que deixei de fora pra simplificar o array
+          totalMatches: response.data.length,
+        });
+      }
+    } catch (error) {
+      console.error("Erro ao buscar histórico:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchHistory();
+  }, []);
+
+  // 2. Sincroniza em Segundos (Só baixa)
+  const handleSync = async () => {
+    setIsSyncing(true);
+    const toastId = toast.loading("Conectando aos servidores da Riot...");
+
+    try {
+      // Bate na rota nova que SÓ Sincroniza
+      const response = await api.post("/analyzer/sync?count=10");
+
+      if (response.data.newMatchesAdded > 0) {
+        toast.success(
+          `${response.data.newMatchesAdded} novas partidas encontradas! Clique para gerar análise.`,
+          { id: toastId },
+        );
+      } else {
+        toast.success("Histórico já atualizado.", { id: toastId });
+      }
+
+      await fetchHistory();
+    } catch (error: any) {
+      toast.error("Erro de conexão com a Riot. Aguarde e tente novamente.", {
+        id: toastId,
+      });
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const systemLevel = user?.systemLevel || 1;
+  const xpCurrent = user?.systemXp || 0;
+  const xpPercentage = (xpCurrent / 100) * 100;
+
+  const getVerdictColor = (type: string) => {
+    switch (type) {
+      case "POSITIVE":
+        return "from-emerald-400 to-emerald-600";
+      case "CRITICAL":
+        return "from-destructive to-red-900";
+      case "WARNING":
+        return "from-amber-400 to-orange-600";
+      case "COACHING":
+        return "from-primary to-secondary";
+      default:
+        return "from-muted-foreground to-gray-700";
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <RefreshCw className="animate-spin text-primary w-8 h-8" />
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-solo-bg p-4 md:p-8 font-sans">
-      {/* NAVEGAÇÃO TOPO */}
-      <nav className="flex items-center justify-between bg-solo-card px-6 py-4 rounded-3xl mb-8 border border-solo-neonPurple/20">
-        <div className="flex items-center gap-8">
-          <h1 className="text-2xl font-black italic tracking-wider text-transparent bg-clip-text bg-solo-gradient drop-shadow-md">
-            LoLTracker
-          </h1>
-          <div className="hidden md:flex gap-6 text-solo-textDark font-medium">
-            <span className="text-solo-textLight cursor-pointer">
-              Dashboard
-            </span>
-            <span className="cursor-pointer hover:text-solo-textLight transition">
-              Histórico
-            </span>
-            <span className="cursor-pointer hover:text-solo-textLight transition">
-              Evolução
-            </span>
-          </div>
-        </div>
-        <div className="flex items-center gap-4">
-          <div className="bg-solo-bg px-4 py-2 rounded-full flex items-center gap-2 border border-solo-textDark/30">
-            <Search size={16} className="text-solo-textDark" />
-            <input
-              type="text"
-              placeholder="Buscar Invocador..."
-              className="bg-transparent border-none outline-none text-sm text-solo-textLight w-32"
+    <div className="space-y-8 animate-in fade-in duration-500">
+      <div className="fixed inset-0 overflow-hidden pointer-events-none z-[-1]">
+        <div className="absolute top-0 right-1/4 w-[500px] h-[500px] bg-primary opacity-[0.03] rounded-full blur-[150px]"></div>
+        <div className="absolute bottom-0 left-1/4 w-[500px] h-[500px] bg-secondary opacity-[0.03] rounded-full blur-[150px]"></div>
+      </div>
+
+      <div className="flex justify-center py-4">
+        <button
+          onClick={handleSync}
+          disabled={isSyncing}
+          className="relative group overflow-hidden rounded-2xl disabled:opacity-50 transition-transform active:scale-95"
+        >
+          <div className="absolute inset-0 bg-gradient-to-r from-primary to-secondary opacity-50 blur-xl group-hover:opacity-100 transition-opacity duration-300"></div>
+          <div className="relative bg-gradient-to-r from-primary to-secondary px-10 py-5 flex items-center space-x-3">
+            <RefreshCw
+              className={`w-6 h-6 text-background ${isSyncing ? "animate-spin" : ""}`}
             />
+            <span className="text-xl font-black uppercase tracking-wider text-background">
+              {isSyncing ? "Conectando com a Riot..." : "Sincronizar Partidas"}
+            </span>
           </div>
-          <div className="w-10 h-10 rounded-full bg-solo-gradient p-[2px]">
-            <div className="w-full h-full bg-solo-bg rounded-full flex items-center justify-center">
-              <Bell size={18} className="text-solo-textLight" />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="relative group">
+          <div
+            className={`absolute inset-0 ${stats.winRate >= 50 ? "bg-gradient-to-br from-primary/30 to-secondary/30" : "bg-destructive/30"} rounded-3xl blur opacity-0 group-hover:opacity-100 transition-opacity duration-500`}
+          ></div>
+          <div className="relative bg-card border border-secondary/30 rounded-3xl p-6 shadow-lg">
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
+                Win Rate Real
+              </span>
+              <Trophy
+                className={`w-6 h-6 ${stats.winRate >= 50 ? "text-primary" : "text-destructive"}`}
+              />
+            </div>
+            <div className="text-4xl font-black bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+              {stats.winRate || 0}%
+            </div>
+            <div className="text-xs font-medium text-muted-foreground mt-2">
+              {stats.totalMatches} partidas analisadas
             </div>
           </div>
         </div>
-      </nav>
 
-      {/* GRID PRINCIPAL */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* COLUNA ESQUERDA */}
-        <div className="space-y-6">
-          {/* CARD DO JOGADOR (Solo Leveling System) */}
-          <div className="bg-solo-card rounded-3xl p-6 border border-solo-textDark/10">
-            <h2 className="text-2xl font-bold uppercase tracking-wider mb-6 text-white">
-              Sistema de <br />
-              <span className="text-transparent bg-clip-text bg-solo-gradient">
-                Evolução
+        <div className="relative group">
+          <div className="absolute inset-0 bg-gradient-to-br from-primary/30 to-secondary/30 rounded-3xl blur opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+          <div className="relative bg-card border border-secondary/30 rounded-3xl p-6 shadow-lg">
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
+                KDA Médio
               </span>
-            </h2>
+              <Swords className="w-6 h-6 text-primary" />
+            </div>
+            <div className="text-4xl font-black bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+              {stats.avgKda}
+            </div>
+            <div className="text-xs font-medium text-muted-foreground mt-2">
+              Geral das Análises
+            </div>
+          </div>
+        </div>
 
-            <div className="flex items-center gap-6 mb-8">
-              {/* Avatar com Glow */}
-              <div className="relative w-24 h-24 rounded-full bg-solo-gradient p-1 shadow-neon-pink">
-                <img
-                  src="https://ddragon.leagueoflegends.com/cdn/14.5.1/img/profileicon/6383.png"
-                  alt="Avatar"
-                  className="w-full h-full rounded-full object-cover border-2 border-solo-bg"
-                />
+        <div className="relative group">
+          <div className="absolute inset-0 bg-gradient-to-br from-primary/30 to-secondary/30 rounded-3xl blur opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+          <div className="relative bg-card border border-secondary/30 rounded-3xl p-6 shadow-lg">
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
+                Farm Médio
+              </span>
+              <TrendingUp className="w-6 h-6 text-primary" />
+            </div>
+            <div className="text-4xl font-black bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+              {stats.avgFarm}
+            </div>
+            <div className="text-xs font-medium text-muted-foreground mt-2">
+              CS por minuto
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Leveling System Integrado */}
+      <div className="relative">
+        <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-secondary/20 rounded-3xl blur-xl pointer-events-none"></div>
+        <div className="relative bg-card border border-secondary/30 rounded-3xl p-8 shadow-[0_0_30px_rgba(145,59,250,0.15)]">
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center space-x-4">
+              <div className="relative">
+                <div className="absolute inset-0 bg-gradient-to-br from-primary to-secondary opacity-50 blur-md rounded-2xl"></div>
+                <div className="relative bg-gradient-to-br from-primary to-secondary p-4 rounded-2xl shadow-neon-purple">
+                  <Crown className="w-8 h-8 text-background" />
+                </div>
               </div>
               <div>
-                <h3 className="text-xl font-bold text-white">Faker</h3>
-                <p className="text-solo-textDark text-sm">Nível 403</p>
-                <div className="mt-2 inline-block bg-solo-bg px-3 py-1 rounded-full text-xs font-bold text-solo-neonPink border border-solo-neonPink/30 shadow-neon-pink">
-                  Rumo ao Mestre
-                </div>
-              </div>
-            </div>
-
-            {/* XP Bar */}
-            <div className="space-y-2">
-              <div className="flex justify-between text-xs font-bold text-solo-textDark">
-                <span>0 LP</span>
-                <span>Experiência da Ranqueada</span>
-                <span>100 LP</span>
-              </div>
-              <div className="h-3 w-full bg-solo-bg rounded-full overflow-hidden">
-                <div className="h-full bg-solo-gradient w-[75%] shadow-neon-purple rounded-full"></div>
-              </div>
-            </div>
-          </div>
-
-          {/* SKILL TRACKER */}
-          <div className="bg-solo-card rounded-3xl p-6 border border-solo-textDark/10">
-            <h3 className="text-lg font-bold mb-6 text-white uppercase tracking-wider">
-              Métricas Chave
-            </h3>
-            <div className="space-y-5">
-              <SkillBar
-                icon={<Target size={18} />}
-                name="Dano p/ Ouro"
-                percent="85%"
-                color="bg-solo-neonPink"
-              />
-              <SkillBar
-                icon={<Eye size={18} />}
-                name="Placar de Visão"
-                percent="40%"
-                color="bg-solo-neonPurple"
-              />
-              <SkillBar
-                icon={<Swords size={18} />}
-                name="Sobrevivência"
-                percent="65%"
-                color="bg-solo-textDark"
-              />
-              <SkillBar
-                icon={<TrendingUp size={18} />}
-                name="Early Game"
-                percent="90%"
-                color="bg-solo-gradient"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* COLUNA MEIO E DIREITA */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* GRÁFICOS TOPO */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* GRÁFICO 1 */}
-            <div className="bg-solo-card rounded-3xl p-6 border border-solo-textDark/10 flex flex-col justify-between">
-              <h3 className="text-lg font-bold text-white uppercase tracking-wider mb-6">
-                Desempenho (Últimas 5)
-              </h3>
-              <div className="flex items-end justify-between h-40 gap-2">
-                {/* Barras Mockadas inspiradas no design */}
-                <Bar height="h-[40%]" active={false} />
-                <Bar height="h-[60%]" active={false} />
-                <Bar height="h-[30%]" active={false} />
-                <Bar height="h-[90%]" active={true} />
-                <Bar height="h-[75%]" active={true} />
-              </div>
-              <div className="flex justify-between mt-4 text-xs font-bold text-solo-textDark">
-                <span>Derrota</span>
-                <span className="text-solo-neonPink">Vitória</span>
-              </div>
-            </div>
-
-            {/* OBJETIVO CIRCULAR */}
-            <div className="bg-solo-card rounded-3xl p-6 border border-solo-textDark/10 flex items-center justify-center relative overflow-hidden">
-              <div className="absolute top-6 left-6">
-                <h3 className="text-lg font-bold text-white uppercase tracking-wider">
-                  Taxa de Vitória
+                <h3 className="text-2xl font-black uppercase tracking-wider text-foreground">
+                  CAÇADOR LEVEL {systemLevel}
                 </h3>
+                <p className="text-muted-foreground font-medium text-sm">
+                  Analise mais partidas para subir de rank
+                </p>
               </div>
-              {/* Círculo (Simulando SVG para manter simples) */}
-              <div className="relative w-40 h-40 rounded-full border-8 border-solo-bg flex items-center justify-center mt-6">
-                <div className="absolute inset-0 rounded-full border-8 border-solo-neonPink border-t-transparent border-l-transparent rotate-45 shadow-neon-pink"></div>
-                <div className="text-center">
-                  <span className="block text-3xl font-black text-white">
-                    68%
-                  </span>
-                  <span className="text-xs text-solo-textDark">Win Rate</span>
-                </div>
+            </div>
+            <div className="text-right">
+              <div className="flex items-center justify-end gap-2 mb-1">
+                <span className="text-sm font-bold text-primary uppercase tracking-wider">
+                  XP DO SISTEMA
+                </span>
+                {/* O Botão de Interrogação */}
+                <button
+                  onClick={() => setIsXpModalOpen(true)}
+                  className="w-5 h-5 rounded-full bg-primary/10 border border-primary/30 flex items-center justify-center text-primary hover:bg-primary hover:text-background transition-colors"
+                  title="Como funciona o XP?"
+                >
+                  <HelpCircle size={12} strokeWidth={3} />
+                </button>
+              </div>
+              <div className="text-xl font-black text-foreground">
+                {xpCurrent} / 100
               </div>
             </div>
           </div>
 
-          {/* ÚLTIMAS PARTIDAS (Marketplace style) */}
-          <div className="bg-solo-card rounded-3xl p-6 border border-solo-textDark/10">
-            <h3 className="text-lg font-bold text-white uppercase tracking-wider mb-6">
-              Últimas Análises de IA
-            </h3>
-            <div className="space-y-4">
-              <MatchRow
-                champ="Jinx"
-                kda="12 / 7 / 11"
-                result="Vitória"
-                type="Carregou"
-              />
-              <MatchRow
-                champ="Ashe"
-                kda="3 / 4 / 15"
-                result="Vitória"
-                type="Utilidade"
-              />
-              <MatchRow
-                champ="Yasuo"
-                kda="2 / 10 / 4"
-                result="Derrota"
-                type="Peso Morto"
-              />
+          {/* BARRA DE XP CORRIGIDA */}
+          <div className="relative w-full h-4 bg-muted rounded-full overflow-hidden border border-secondary/20 shadow-inner">
+            <div
+              className="absolute top-0 left-0 h-full bg-gradient-to-r from-primary to-secondary rounded-full transition-all duration-1000 ease-out"
+              style={{ width: `${xpPercentage}%` }} // Ex: width: '30%'
+            >
+              {/* Efeito de brilho pulsante dentro da barra cheia */}
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent w-full h-full animate-[pulse-glow_2s_infinite]"></div>
             </div>
           </div>
         </div>
       </div>
-    </div>
-  );
-}
 
-// COMPONENTES AUXILIARES PARA DEIXAR O CÓDIGO LIMPO
+      <div className="relative bg-card border border-secondary/30 rounded-3xl p-8 shadow-lg">
+        <div className="flex items-center space-x-3 mb-6">
+          <Zap className="w-6 h-6 text-primary" />
+          <h2 className="text-2xl font-black uppercase tracking-wider text-foreground">
+            Relatórios da IA
+          </h2>
+        </div>
 
-function SkillBar({
-  icon,
-  name,
-  percent,
-  color,
-}: {
-  icon: React.ReactNode;
-  name: string;
-  percent: string;
-  color: string;
-}) {
-  return (
-    <div className="flex items-center gap-4">
-      <div className="w-10 h-10 rounded-full bg-solo-bg flex items-center justify-center text-solo-neonPink border border-solo-neonPink/20">
-        {icon}
-      </div>
-      <div className="flex-1">
-        <div className="flex justify-between text-sm font-bold mb-1">
-          <span className="text-white">{name}</span>
-          <span className="text-solo-textDark">{percent}</span>
-        </div>
-        <div className="h-2 w-full bg-solo-bg rounded-full overflow-hidden">
-          <div
-            className={`h-full ${color} rounded-full`}
-            style={{ width: percent }}
-          ></div>
-        </div>
-      </div>
-    </div>
-  );
-}
+        {matches.length === 0 ? (
+          <div className="text-center py-10 text-muted-foreground">
+            Você ainda não analisou nenhuma partida. Clique em
+            &rdquo;Sincronizar Partidas&rdquo; e veja a magia acontecer!
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {matches.map((match) => {
+              const isWin = match.win;
+              const isAnalyzed = match.isAnalyzed;
 
-function Bar({ height, active }: { height: string; active: boolean }) {
-  return (
-    <div className="w-full flex flex-col items-center gap-2 group cursor-pointer">
-      <div
-        className={`w-full rounded-t-lg transition-all duration-300 ${height} ${active ? "bg-solo-neonPink shadow-neon-pink" : "bg-solo-textDark/20 group-hover:bg-solo-neonPurple/50"}`}
-      ></div>
-    </div>
-  );
-}
+              return (
+                <Link
+                  key={match.matchId}
+                  href={`/dashboard/match/${match.matchId}`}
+                  className="block group"
+                >
+                  <div className="relative">
+                    <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-secondary/20 rounded-2xl blur opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                    <div className="relative bg-muted border border-secondary/10 rounded-2xl p-4 group-hover:border-primary/50 transition-colors shadow-inner">
+                      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div className="flex items-center space-x-4 min-w-[200px]">
+                          <div className="relative">
+                            <img
+                              src={`https://ddragon.leagueoflegends.com/cdn/14.5.1/img/champion/${match.championName}.png`}
+                              alt={match.championName}
+                              className="w-16 h-16 rounded-xl border-2 border-secondary/50 shadow-md"
+                            />
+                            <div
+                              className={`absolute -bottom-2 -right-2 ${isWin ? "bg-emerald-500" : "bg-destructive"} rounded-full p-1.5 shadow-lg border-2 border-muted`}
+                            >
+                              {isWin ? (
+                                <Trophy className="w-3 h-3 text-background" />
+                              ) : (
+                                <Skull className="w-3 h-3 text-foreground" />
+                              )}
+                            </div>
+                          </div>
+                          <div>
+                            <h3 className="text-lg font-bold text-foreground">
+                              {match.championName}
+                            </h3>
+                            <div className="flex items-center space-x-2 text-sm font-bold">
+                              <span
+                                className={
+                                  isWin
+                                    ? "text-emerald-400"
+                                    : "text-destructive"
+                                }
+                              >
+                                {isWin ? "VITÓRIA" : "DERROTA"}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
 
-function MatchRow({
-  champ,
-  kda,
-  result,
-  type,
-}: {
-  champ: string;
-  kda: string;
-  result: string;
-  type: string;
-}) {
-  const isWin = result === "Vitória";
-  return (
-    <div className="flex items-center justify-between p-4 rounded-2xl bg-solo-bg hover:bg-solo-cardHover transition border border-transparent hover:border-solo-neonPurple/30 cursor-pointer">
-      <div className="flex items-center gap-4">
-        <div
-          className={`w-12 h-12 rounded-xl flex items-center justify-center font-bold text-lg ${isWin ? "bg-solo-neonPink/20 text-solo-neonPink" : "bg-red-500/20 text-red-500"}`}
-        >
-          {champ[0]}
-        </div>
-        <div>
-          <h4 className="font-bold text-white">{champ}</h4>
-          <p className="text-xs text-solo-textDark">{result}</p>
-        </div>
+                        <div className="flex items-center space-x-8 justify-center flex-1">
+                          <div className="text-center">
+                            <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                              KDA
+                            </div>
+                            <div className="text-foreground font-black text-lg">{`${match.kills}/${match.deaths}/${match.assists}`}</div>
+                          </div>
+                          <div className="text-center">
+                            <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                              CS
+                            </div>
+                            <div className="text-foreground font-black text-lg">
+                              {match.cs}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Badge Inteligente: Analisado ou Pendente */}
+                        <div className="relative min-w-[160px] flex justify-end">
+                          {isAnalyzed && match.verdict ? (
+                            <>
+                              <div
+                                className={`absolute inset-0 bg-gradient-to-r ${getVerdictColor(match.verdict.type)} opacity-50 blur rounded-xl`}
+                              ></div>
+                              <div
+                                className={`relative bg-gradient-to-r ${getVerdictColor(match.verdict.type)} px-4 py-2 rounded-xl shadow-lg border border-white/10`}
+                              >
+                                <span className="text-xs font-black uppercase tracking-wider text-background drop-shadow-sm truncate max-w-[120px] block">
+                                  {match.verdict.title.replace(
+                                    "Veredito: ",
+                                    "",
+                                  )}
+                                </span>
+                              </div>
+                            </>
+                          ) : (
+                            <div className="relative bg-muted-foreground/20 px-4 py-2 rounded-xl border border-muted-foreground/30 border-dashed">
+                              <span className="text-xs font-black uppercase tracking-wider text-muted-foreground drop-shadow-sm flex items-center gap-2">
+                                <Sparkles size={14} /> ANALISAR IA
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
       </div>
-      <div className="text-center hidden md:block">
-        <p className="font-bold text-solo-textLight tracking-wider">{kda}</p>
-        <p className="text-xs text-solo-textDark">KDA</p>
-      </div>
-      <div className="text-right">
-        <span
-          className={`px-3 py-1 rounded-full text-xs font-bold ${isWin ? "bg-solo-neonPurple/20 text-solo-neonPurple border border-solo-neonPurple/30" : "bg-solo-textDark/20 text-solo-textDark"}`}
-        >
-          {type}
-        </span>
-      </div>
+      <XpInfoModal
+        isOpen={isXpModalOpen}
+        onClose={() => setIsXpModalOpen(false)}
+      />
     </div>
   );
 }

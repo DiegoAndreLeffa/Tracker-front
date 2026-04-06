@@ -1,37 +1,91 @@
 import type { Config } from "tailwindcss";
+import tailwindcssAnimate from "tailwindcss-animate";
 
-const config: Config = {
+const config = {
+  darkMode: ["class", ".dark"],
   content: [
-    "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
+    './pages/**/*.{ts,tsx}',
+    './components/**/*.{ts,tsx}',
+    './app/**/*.{ts,tsx}',
+    './src/**/*.{ts,tsx}',
   ],
+  prefix: "",
   theme: {
+    container: {
+      center: true,
+      padding: "2rem",
+      screens: {
+        "2xl": "1400px",
+      },
+    },
     extend: {
       colors: {
-        // Cores baseadas na sua referência "Solo Leveling"
-        solo: {
-          bg: "#0b0914", // Fundo escuro profundo
-          card: "#151226", // Fundo dos cards
-          cardHover: "#1c1836",
-          neonPink: "#e848f0", // O rosa neon brilhante
-          neonPurple: "#913bfa", // O roxo neon
-          textDark: "#6b6687", // Texto secundário acinzentado
-          textLight: "#e2def2", // Texto principal claro
-        }
+        border: "var(--border)",
+        input: "var(--input)",
+        ring: "var(--ring)",
+        background: "var(--background)",
+        foreground: "var(--foreground)",
+        primary: {
+          DEFAULT: "var(--primary)",
+          foreground: "var(--primary-foreground)",
+        },
+        secondary: {
+          DEFAULT: "var(--secondary)",
+          foreground: "var(--secondary-foreground)",
+        },
+        destructive: {
+          DEFAULT: "var(--destructive)",
+          foreground: "var(--destructive-foreground)",
+        },
+        muted: {
+          DEFAULT: "var(--muted)",
+          foreground: "var(--muted-foreground)",
+        },
+        accent: {
+          DEFAULT: "var(--accent)",
+          foreground: "var(--accent-foreground)",
+        },
+        popover: {
+          DEFAULT: "var(--popover)",
+          foreground: "var(--popover-foreground)",
+        },
+        card: {
+          DEFAULT: "var(--card)",
+          foreground: "var(--card-foreground)",
+        },
       },
+      borderRadius: {
+        lg: "var(--radius)",
+        md: "calc(var(--radius) - 2px)",
+        sm: "calc(var(--radius) - 4px)",
+      },
+      keyframes: {
+        "accordion-down": {
+          from: { height: "0" },
+          to: { height: "var(--radix-accordion-content-height)" },
+        },
+        "accordion-up": {
+          from: { height: "var(--radix-accordion-content-height)" },
+          to: { height: "0" },
+        },
+        "pulse-glow": {
+          "0%, 100%": { opacity: "1" },
+          "50%": { opacity: "0.5" },
+        },
+      },
+      animation: {
+        "accordion-down": "accordion-down 0.2s ease-out",
+        "accordion-up": "accordion-up 0.2s ease-out",
+        "pulse-glow": "pulse-glow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
+      },
+      // Aqui nós restauramos os efeitos Neon que você amou na referência Solo Leveling!
       boxShadow: {
-        // Efeito de brilho neon para os botões e barras
         'neon-pink': '0 0 10px rgba(232, 72, 240, 0.5), 0 0 20px rgba(232, 72, 240, 0.3)',
         'neon-purple': '0 0 10px rgba(145, 59, 250, 0.5), 0 0 20px rgba(145, 59, 250, 0.3)',
       },
-      backgroundImage: {
-        'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
-        // Gradiente rosa para roxo
-        'solo-gradient': 'linear-gradient(to right, #e848f0, #913bfa)',
-      }
     },
   },
-  plugins: [],
-};
+  plugins: [tailwindcssAnimate],
+} satisfies Config;
+
 export default config;

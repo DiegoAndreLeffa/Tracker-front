@@ -1,4 +1,4 @@
-// --- USUÁRIO E CONTA RIOT ---
+
 export interface RiotAccount {
   puuid: string;
   gameName: string;
@@ -11,10 +11,11 @@ export interface User {
   id: string;
   email: string;
   plan: 'FREE' | 'PREMIUM';
-  riotAccount?: RiotAccount; // Pode ser undefined se ele acabou de criar a conta
+  riotAccount?: RiotAccount;
+  systemLevel: number;
+  systemXp: number;
 }
 
-// --- INSIGHTS DO COACH ---
 export type InsightType = 'POSITIVE' | 'NEGATIVE' | 'WARNING' | 'CRITICAL' | 'COACHING';
 
 export interface Insight {
@@ -23,7 +24,6 @@ export interface Insight {
   description: string;
 }
 
-// --- ANÁLISE DA PARTIDA (O que vem do nosso Analyzer) ---
 export interface MatchAnalysis {
   _id: string;
   userId: string;
